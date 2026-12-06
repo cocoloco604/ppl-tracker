@@ -21,9 +21,9 @@ main{max-width:760px;margin:auto;padding:0 14px}
 .toolbar{display:flex;align-items:end;gap:9px;margin:12px 1px}.datewrap{display:flex;flex-direction:column;gap:5px;flex:1}.small,.fieldlabel{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.08em}
 input,select,button{font:inherit}input[type=date],input[type=number],input[type=text],select{background:var(--panel2);color:var(--text);border:1px solid #3a4a64;border-radius:10px;padding:10px;min-height:42px;min-width:0;width:100%}
 .unit{background:var(--panel);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;min-height:42px}
-.exercise{background:linear-gradient(145deg,#182438,#121b2b);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}
+.exercise{background:linear-gradient(145deg,#182438,#121b2b);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}.exercise-tools{display:flex;gap:5px;align-items:center}.move-btn{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 9px;font-weight:900}.move-btn:disabled{opacity:.3}.recovery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:9px}.recovery-item{background:var(--panel2);padding:9px;border-radius:10px}.recovery-item strong{display:block;font-size:12px}.recovery-item span{font-size:10px;color:var(--muted)}.recovery-status{font-size:10px;font-weight:850;margin-top:4px;color:var(--accent)}
 .exhead{display:flex;justify-content:space-between;gap:8px;align-items:start}.name{font-weight:800;line-height:1.2}.prescription{color:var(--muted);font-size:12px;margin-top:5px}
-.recommend{font-size:11px;color:var(--accent);text-align:right;max-width:48%;line-height:1.35}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.set-list{display:grid;gap:7px;margin-top:13px}.set-row{display:grid;grid-template-columns:38px 1fr 1fr;gap:7px;align-items:center}.set-number{font-size:11px;color:var(--muted);font-weight:850}.set-row input{min-height:40px;text-align:center;font-weight:750;padding:8px}.set-head{display:grid;grid-template-columns:38px 1fr 1fr;gap:7px;margin-top:12px}.set-head span{font-size:9px;color:var(--muted);font-weight:850;letter-spacing:.08em;text-align:center}.field{display:flex;flex-direction:column;gap:5px}.field input{text-align:center;font-weight:750;font-size:17px}.hint{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.4}
+.recommend{font-size:11px;color:var(--accent);text-align:right;max-width:48%;line-height:1.35}.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}.set-list{display:grid;gap:7px;margin-top:13px}.set-row{display:grid;grid-template-columns:38px 1fr 1fr 34px;gap:7px;align-items:center}.set-number{font-size:11px;color:var(--muted);font-weight:850}.set-row input{min-height:40px;text-align:center;font-weight:750;padding:8px}.remove-set{min-height:34px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--muted);font-weight:900;padding:4px}.add-set-btn{margin-top:9px;width:100%;padding:9px;border:1px dashed #52647f;border-radius:9px;background:transparent;color:var(--accent);font-weight:800;font-size:12px}.set-head{display:grid;grid-template-columns:38px 1fr 1fr 34px;gap:7px;margin-top:12px}.set-head span{font-size:9px;color:var(--muted);font-weight:850;letter-spacing:.08em;text-align:center}.field{display:flex;flex-direction:column;gap:5px}.field input{text-align:center;font-weight:750;font-size:17px}.hint{font-size:10px;color:var(--muted);margin-top:5px;line-height:1.4}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}
 .primary,.secondary,.danger{border:0;border-radius:12px;padding:13px;font-weight:850}.primary{background:var(--accent);color:#082016}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}.danger{background:#40252a;color:#ffd8d3;border:1px solid #684047}
 .sectionhead{display:flex;justify-content:space-between;align-items:center;margin:22px 2px 9px;gap:10px}.sectionhead h2{font-size:18px;margin:0}.muted{color:var(--muted);font-size:12px}
@@ -48,7 +48,8 @@ input,select,button{font:inherit}input[type=date],input[type=number],input[type=
  <section id="workoutView">
   <div class="daytabs" id="dayTabs"></div>
   <div class="toolbar"><div class="datewrap"><span class="small">WORKOUT DATE</span><input id="workoutDate" type="date"></div><button class="unit" id="unitBtn">lb ▾</button></div>
-   <div id="exerciseList"></div>
+  <div id="recoveryPanel" class="panel"></div>
+  <div id="exerciseList"></div>
   <div class="actions"><button class="primary" id="saveBtn">Save workout</button><button class="secondary" id="clearBtn">Clear entries</button></div>
   <details class="panel add-tools" id="exerciseTools">
    <summary><span class="add-title">＋ Add exercises</span><span class="muted">Suggestions or your own</span></summary>
@@ -97,19 +98,22 @@ input,select,button{font:inherit}input[type=date],input[type=number],input[type=
 <div class="toast" id="toast">Saved</div>
 <script>
 const defaults={
- "Push":[["DB Incline Bench",3,"6-10"],["DB Flat Bench",2,"8-12"],["DB Shoulder Press",2,"8-12"],["Cable Lateral Raises",4,"12-20"],["Overhead Cable Tricep Extension",2,"10-15"],["Cable Tricep Pushdowns",2,"10-15"]],
- "Pull":[["Cable Lat Pulldown",3,"8-12"],["DB Bent-over Rows",3,"8-12"],["Cable Seated Row",2,"8-12"],["Cable Rear Delt Flyes",3,"12-20"],["DB Bicep Curls",2,"8-12"],["Hammer Curls",2,"10-15"]],
- "Legs":[["Smith Machine Squat",3,"6-10"],["Smith Machine Romanian Deadlift",3,"8-12"],["Leg Extensions",2,"10-15"],["Leg Curls",3,"10-15"],["Calf Raises",3,"10-15"],["Cable Crunches",3,"10-15"],["Hanging Knee Raises",2,"10-15"]]
+ "Push":[["DB Incline Bench",3,"6-10"],["DB Flat Bench",2,"8-10"],["DB Shoulder Press",2,"8-10"],["Cable Lateral Raises",4,"10-15"],["Overhead Cable Tricep Extension",2,"8-12"],["Cable Tricep Pushdowns",2,"8-12"]],
+ "Pull":[["Cable Lat Pulldown",3,"8-12"],["DB Bent-over Rows",3,"8-12"],["Cable Seated Row",2,"8-12"],["Cable Rear Delt Flyes",3,"10-15"],["DB Bicep Curls",2,"8-12"],["Hammer Curls",2,"8-12"]],
+ "Legs":[["Smith Machine Squat",3,"6-10"],["Smith Machine Romanian Deadlift",3,"8-10"],["Leg Extensions",2,"8-12"],["Leg Curls",3,"8-12"],["Calf Raises",3,"10-15"],["Cable Crunches",3,"10-15"],["Hanging Knee Raises",2,"10-15"]]
 };
+const tunedRanges=Object.fromEntries(Object.entries(defaults).map(([d,items])=>[d,Object.fromEntries(items.map(e=>[e[0],e[2]]))]));
 const $=id=>document.getElementById(id);
 const today=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let state=JSON.parse(localStorage.getItem("ppl_v2")||"null")||{unit:"lb",logs:[],custom:[]};
 state.planOverrides ||= {}; state.custom ||= []; state.logs ||= []; state.drafts ||= {};
+// Keep the default program's updated rep prescriptions while retaining user-added/removed exercises.
+for(const [d,items] of Object.entries(state.planOverrides)){if(defaults[d])for(const e of items){if(tunedRanges[d][e[0]])e[2]=tunedRanges[d][e[0]]}}
 let day="Push",view="workout",draft=[],editing=null;
 function saveState(){localStorage.setItem("ppl_v2",JSON.stringify(state))}
 function routines(){return {...defaults,...Object.fromEntries(Object.entries(state.planOverrides).map(([k,v])=>[k,v])),...Object.fromEntries(state.custom.map(r=>[r.name,r.exercises]))}}
 const exerciseSuggestions={
- Push:[["Incline Cable Fly",2,"10-15"],["Cable Chest Fly",2,"10-15"],["Machine Chest Press",3,"8-12"],["DB Lateral Raises",3,"12-20"],["Cable Lateral Raises",3,"12-20"],["Front Raises",2,"10-15"],["Overhead Cable Tricep Extension",2,"10-15"],["Cable Tricep Pushdowns",2,"10-15"]],
+ Push:[["Incline Cable Fly",2,"10-15"],["Cable Chest Fly",2,"10-15"],["Machine Chest Press",3,"8-12"],["DB Lateral Raises",3,"10-15"],["Cable Lateral Raises",3,"10-15"],["Front Raises",2,"10-15"],["Overhead Cable Tricep Extension",2,"8-12"],["Cable Tricep Pushdowns",2,"8-12"]],
  Pull:[["Pull-ups",3,"6-10"],["Assisted Pull-ups",3,"8-12"],["Single-arm Cable Lat Pulldown",3,"8-12"],["Close-grip Lat Pulldown",3,"8-12"],["Chest-supported DB Row",3,"8-12"],["Cable Seated Row",3,"8-12"],["Straight-arm Cable Pulldown",2,"12-15"],["Face Pulls",2,"12-20"],["Incline DB Curls",2,"8-12"],["Preacher Curls",2,"10-15"]],
  Legs:[["Hack Squat",3,"8-12"],["Leg Press",3,"10-15"],["Smith Machine Squat",3,"6-10"],["Smith Machine Romanian Deadlift",3,"8-12"],["DB Romanian Deadlift",3,"8-12"],["Bulgarian Split Squat",2,"8-12"],["Walking Lunges",2,"10-12"],["Leg Extensions",2,"10-15"],["Leg Curls",3,"10-15"],["Seated Calf Raises",3,"12-20"],["Standing Calf Raises",3,"12-20"],["Cable Crunches",3,"10-15"],["Hanging Knee Raises",2,"10-15"]]
 };
@@ -122,6 +126,14 @@ function captureWorkoutDraft(){
   else{const j=+i.dataset.set;entries[n].sets[j]??={weight:"",reps:""};entries[n].sets[j][k]=i.value.trim()}
  });
  state.drafts ||= {};state.drafts[workoutDraftKey()] = entries;saveState();
+}
+function updateExerciseSetCount(name,action,index){
+ captureWorkoutDraft();
+ const key=workoutDraftKey();state.drafts ||= {};state.drafts[key] ||= {};
+ const entry=state.drafts[key][name] ||= {sets:[],notes:""};entry.sets ||= [];
+ if(action==="add")entry.sets.push({weight:"",reps:""});
+ else if(entry.sets.length>1)entry.sets.splice(index,1);
+ saveState();renderWorkout();
 }
 function setExercisesForCurrentDay(list){
  captureWorkoutDraft();
@@ -150,40 +162,67 @@ function recommendation(name,date,sets,range){
  let summary=prior.slice(0,sets).map(x=>x.weight?`${x.weight} ${prev.unit}`:"—").join(" / ");
  return {text:allTop?`Last time: ${summary}. Every set hit ${hi}+ reps — consider +${inc} ${state.unit} per set.`:`Last time: ${summary}. Build toward ${hi} reps on each set before increasing.`,weights};
 }
+function muscleGroupsFor(name){
+ const n=name.toLowerCase(),groups=[];
+ if(/incline bench|flat bench|chest press|chest fly|cable fly/.test(n))groups.push("Chest");
+ if(/shoulder press|lateral raise|front raise/.test(n))groups.push("Shoulders");
+ if(/tricep|pushdown|overhead cable/.test(n))groups.push("Triceps");
+ if(/lat pulldown|pull-up|pulldown|straight-arm/.test(n))groups.push("Lats");
+ if(/row|face pull|rear delt/.test(n))groups.push("Upper back");
+ if(/bicep|curl/.test(n))groups.push("Biceps");
+ if(/squat|leg press|leg extension|lunge|bulgarian/.test(n))groups.push("Quads");
+ if(/romanian deadlift|leg curl|hamstring/.test(n))groups.push("Hamstrings / glutes");
+ if(/calf/.test(n))groups.push("Calves");
+ if(/crunch|knee raise|leg raise/.test(n))groups.push("Abs");
+ return groups;
+}
+function renderRecovery(){
+ const base=defaults[day]?day:(day.toLowerCase().includes("pull")?"Pull":day.toLowerCase().includes("leg")?"Legs":"Push");
+ const relevant={Push:["Chest","Shoulders","Triceps"],Pull:["Lats","Upper back","Biceps"],Legs:["Quads","Hamstrings / glutes","Calves","Abs"]}[base];
+ const date=$("workoutDate").value||today(),counts=Object.fromEntries(relevant.map(g=>[g,0]));
+ state.logs.filter(x=>x.date<=date&&Math.round((new Date(date+"T12:00:00")-new Date(x.date+"T12:00:00"))/86400000)<=3).forEach(session=>{
+  Object.entries(session.entries||{}).forEach(([name,entry])=>{const hardSets=entrySets(entry).filter(z=>+z.weight>0&&+z.reps>0).length;muscleGroupsFor(name).forEach(g=>{if(g in counts)counts[g]+=hardSets})});
+ });
+ const cards=relevant.map(g=>{const n=counts[g],status=n>=9?"Higher recent workload":n>=5?"Moderate recent workload":n>0?"Light recent workload":"No recent logged sets";return `<div class="recovery-item"><strong>${g}</strong><span>${n} logged working sets · last 3 days</span><div class="recovery-status">${status}</div></div>`}).join("");
+ $("recoveryPanel").innerHTML=`<div class="historytop"><span>Recovery & fatigue estimate</span><span class="muted">Recent 72 hours</span></div><div class="recovery-grid">${cards}</div><div class="hint" style="margin-top:9px">A workload signal based on logged sets, not a direct measurement of muscle fatigue. It can't account for effort (RIR), sleep, soreness or stress. Use it alongside how you feel.</div>`;
+}
 function currentExercises(){return routines()[day]||[]}
 function renderTabs(){
  $("dayTabs").innerHTML="";
  Object.keys(routines()).forEach(n=>{let b=document.createElement("button");b.textContent=n;b.className=n===day?"active":"";b.onclick=()=>{day=n;renderWorkout()};$("dayTabs").append(b)});
 }
 function renderWorkout(){
- renderTabs();
+ renderTabs();renderRecovery();
  let baseDay=defaults[day]?day:(day.toLowerCase().includes("push")?"Push":day.toLowerCase().includes("pull")?"Pull":day.toLowerCase().includes("leg")?"Legs":"Push");
  $("suggestionDay").textContent=baseDay.toUpperCase();
  let sel=$("suggestedExercise"),prior=sel.value;sel.innerHTML="";exerciseSuggestions[baseDay].forEach(e=>{let o=document.createElement("option");o.value=e[0];o.textContent=e[0];sel.append(o)});if([...sel.options].some(o=>o.value===prior))sel.value=prior;
  let date=$("workoutDate").value||today(),saved=state.logs.find(x=>x.date===date&&x.day===day),working=state.drafts?.[workoutDraftKey(date,day)]||saved?.entries||{};
  $("exerciseList").innerHTML="";
  currentExercises().forEach(([name,sets,range],i)=>{
-  let rec=recommendation(name,date,sets,range),v=working?.[name]||{},savedSets=entrySets(v);
+  let v=working?.[name]||{},savedSets=entrySets(v),setCount=(Array.isArray(v.sets)&&v.sets.length>0)?savedSets.length:sets,rec=recommendation(name,date,setCount,range);
   let card=document.createElement("article");card.className="exercise";
   let head=document.createElement("div");head.className="exhead";
-  let title=document.createElement("div");title.innerHTML='<div class="name"></div><div class="prescription"></div>';title.querySelector(".name").textContent=name;title.querySelector(".prescription").textContent=`${sets} sets · ${range} reps per set`;
-  let hint=document.createElement("div");hint.className="recommend";hint.textContent=rec.text;let remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.style.cssText="padding:6px 9px;font-size:10px;white-space:nowrap";remove.onclick=()=>{let next=currentExercises().map(e=>e.slice());next.splice(i,1);setExercisesForCurrentDay(next)};let titleWrap=document.createElement("div");titleWrap.style.flex="1";titleWrap.append(title,hint);head.append(titleWrap,remove);card.append(head);
-  let setHead=document.createElement("div");setHead.className="set-head";setHead.innerHTML='<span></span><span>WEIGHT ('+state.unit.toUpperCase()+')</span><span>REPS</span>';card.append(setHead);
+  let title=document.createElement("div");title.innerHTML='<div class="name"></div><div class="prescription"></div>';title.querySelector(".name").textContent=name;title.querySelector(".prescription").textContent=`${setCount} sets · ${range} reps per set`;
+  let hint=document.createElement("div");hint.className="recommend";hint.textContent=rec.text;let controls=document.createElement("div");controls.className="exercise-tools";let up=document.createElement("button");up.className="move-btn";up.textContent="↑";up.title="Move exercise up";up.disabled=i===0;up.onclick=()=>{let next=currentExercises().map(e=>e.slice());[next[i-1],next[i]]=[next[i],next[i-1]];setExercisesForCurrentDay(next)};let down=document.createElement("button");down.className="move-btn";down.textContent="↓";down.title="Move exercise down";down.disabled=i===currentExercises().length-1;down.onclick=()=>{let next=currentExercises().map(e=>e.slice());[next[i+1],next[i]]=[next[i],next[i+1]];setExercisesForCurrentDay(next)};let remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.style.cssText="padding:6px 9px;font-size:10px;white-space:nowrap";remove.onclick=()=>{let next=currentExercises().map(e=>e.slice());next.splice(i,1);setExercisesForCurrentDay(next)};controls.append(up,down,remove);let titleWrap=document.createElement("div");titleWrap.style.flex="1";titleWrap.append(title,hint);head.append(titleWrap,controls);card.append(head);
+  let setHead=document.createElement("div");setHead.className="set-head";setHead.innerHTML='<span></span><span>WEIGHT ('+state.unit.toUpperCase()+')</span><span>REPS</span><span></span>';card.append(setHead);
   let list=document.createElement("div");list.className="set-list";
-  for(let j=0;j<Math.max(sets,savedSets.length);j++){
+  for(let j=0;j<setCount;j++){
    let old=savedSets[j]||{},weight=old.weight!==""?old.weight:(rec.weights[j]??""),reps=old.reps??"";
    let row=document.createElement("div");row.className="set-row";
    let num=document.createElement("span");num.className="set-number";num.textContent=`Set ${j+1}`;
    let wi=document.createElement("input");wi.type="number";wi.step="0.5";wi.min="0";wi.inputMode="decimal";wi.placeholder="—";wi.value=weight;wi.dataset.name=name;wi.dataset.set=j;wi.dataset.key="weight";wi.setAttribute("aria-label",`${name} set ${j+1} weight`);
    let ri=document.createElement("input");ri.type="number";ri.step="1";ri.min="0";ri.inputMode="numeric";ri.placeholder="Reps";ri.value=reps;ri.dataset.name=name;ri.dataset.set=j;ri.dataset.key="reps";ri.setAttribute("aria-label",`${name} set ${j+1} reps`);
-   row.append(num,wi,ri);list.append(row);
+   let removeSet=document.createElement("button");removeSet.className="remove-set";removeSet.type="button";removeSet.textContent="×";removeSet.title="Remove this set";removeSet.disabled=setCount<=1;removeSet.onclick=()=>updateExerciseSetCount(name,"remove",j);
+   row.append(num,wi,ri,removeSet);list.append(row);
   }
   card.append(list);
+  let addSet=document.createElement("button");addSet.className="add-set-btn";addSet.type="button";addSet.textContent="＋ Add set";addSet.onclick=()=>updateExerciseSetCount(name,"add");card.append(addSet);
   let notes=document.createElement("div");notes.className="field";notes.style.marginTop="11px";let lab=document.createElement("label");lab.className="fieldlabel";lab.textContent="NOTES";let ni=document.createElement("input");ni.type="text";ni.placeholder="Optional";ni.value=v.notes??"";ni.dataset.name=name;ni.dataset.key="notes";notes.append(lab,ni);card.append(notes);
   let note=document.createElement("div");note.className="hint";note.textContent="Log a separate weight and rep count for every set.";card.append(note);$("exerciseList").append(card);
  });
  renderHistory();
 }
+$("exerciseList").addEventListener("input",captureWorkoutDraft);
 function renderHistory(){
  let arr=state.logs.filter(x=>x.day===day).sort((a,b)=>b.date.localeCompare(a.date));$("sessionCount").textContent=arr.length?arr.length+" saved":"";
  if(!arr.length){$("historyList").innerHTML='<div class="empty">No '+day+' workouts saved yet.</div>';return}
