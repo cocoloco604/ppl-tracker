@@ -241,14 +241,28 @@ function renderTabs(){
 const timerHandles=new Set();
 function restRecommendation(name){let n=name.toLowerCase();return /squat|deadlift|rdl|bench|row|press|pulldown|pull-up|hack/.test(n)?"2–3 min":"60–90 sec"}
 function timerDisplay(read,secs){read.textContent=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}`}
-function runRestTimer(btn,read,name,reset=false){
- let t=btn._state;
- if(!t){let duration=/squat|deadlift|rdl|bench|row|press|pulldown|pull-up|hack/i.test(name)?150:75;t=btn._state={duration,remaining:duration,end:0,interval:null};}
- if(reset){if(t.interval)clearInterval(t.interval);t.interval=null;t.remaining=t.duration;timerDisplay(read,t.remaining);btn.textContent="Start rest";return;}
- if(t.interval){clearInterval(t.interval);t.interval=null;t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));timerDisplay(read,t.remaining);btn.textContent="Resume";return;}
- if(t.remaining<=0)t.remaining=t.duration; t.end=Date.now()+t.remaining*1000;btn.textContent="Stop";
- const tick=()=>{t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));timerDisplay(read,t.remaining);if(!t.remaining){clearInterval(t.interval);t.interval=null;btn.textContent="Start rest";read.textContent="Done ✓";if(navigator.vibrate)navigator.vibrate([180,80,180]);}};tick();if(t.remaining>0)t.interval=setInterval(tick,250);
+function updateRestTimerUI(t,read,startBtn,stopBtn){
+ timerDisplay(read,t.remaining);
+ startBtn.textContent=t.interval?"Pause":(t.remaining<t.duration?"Resume":"Start rest");
+ stopBtn.disabled=!t.interval&&t.remaining===t.duration;
 }
+function runRestTimer(action,read,name,startBtn,stopBtn){
+ let t=startBtn._state;
+ if(!t){let duration=/squat|deadlift|rdl|bench|row|press|pulldown|pull-up|hack/i.test(name)?150:75;t=startBtn._state={duration,remaining:duration,end:0,interval:null};}
+ if(action==="reset"){
+  if(t.interval)clearInterval(t.interval);t.interval=null;t.remaining=t.duration;updateRestTimerUI(t,read,startBtn,stopBtn);return;
+ }
+ if(action==="stop"||action==="pause"){
+  if(t.interval){clearInterval(t.interval);t.interval=null;t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));}
+  updateRestTimerUI(t,read,startBtn,stopBtn);return;
+ }
+ if(action==="toggle"&&t.interval){runRestTimer("pause",read,name,startBtn,stopBtn);return;}
+ if(t.remaining<=0)t.remaining=t.duration;
+ t.end=Date.now()+t.remaining*1000;
+ const tick=()=>{t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));timerDisplay(read,t.remaining);if(!t.remaining){clearInterval(t.interval);t.interval=null;read.textContent="Done ✓";if(navigator.vibrate)navigator.vibrate([180,80,180]);}updateRestTimerUI(t,read,startBtn,stopBtn);};
+ tick();if(t.remaining>0)t.interval=setInterval(tick,250);
+}
+
 function renderWorkout(){
  renderTabs();renderRecovery();
  let baseDay=day.toLowerCase().includes("pull")?"Pull":day.toLowerCase().includes("leg")?"Legs":"Push";
@@ -262,7 +276,7 @@ function renderWorkout(){
   let head=document.createElement("div");head.className="exhead";
   let title=document.createElement("div");title.innerHTML='<div class="name"></div><div class="prescription"></div>';title.querySelector(".name").textContent=name;title.querySelector(".prescription").textContent=`${setCount} sets · ${range} reps per set`;
   let hint=document.createElement("div");hint.className="recommend";hint.textContent=rec.text;let controls=document.createElement("div");controls.className="exercise-tools";let up=document.createElement("button");up.className="move-btn";up.textContent="↑";up.title="Move exercise up";up.disabled=i===0;up.onclick=()=>{let next=currentExercises().map(e=>e.slice());[next[i-1],next[i]]=[next[i],next[i-1]];setExercisesForCurrentDay(next)};let down=document.createElement("button");down.className="move-btn";down.textContent="↓";down.title="Move exercise down";down.disabled=i===currentExercises().length-1;down.onclick=()=>{let next=currentExercises().map(e=>e.slice());[next[i+1],next[i]]=[next[i],next[i+1]];setExercisesForCurrentDay(next)};let remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.style.cssText="padding:6px 9px;font-size:10px;white-space:nowrap";remove.onclick=()=>{let next=currentExercises().map(e=>e.slice());next.splice(i,1);setExercisesForCurrentDay(next)};controls.append(up,down,remove);let titleWrap=document.createElement("div");titleWrap.style.flex="1";titleWrap.append(title,hint);head.append(titleWrap,controls);card.append(head);
-  if(state.settings.restTimers){let tb=document.createElement("div");tb.className="timerbar";let left=document.createElement("span");left.className="hint";left.textContent="Recommended rest · "+restRecommendation(name);let right=document.createElement("div");right.style.display="flex";right.style.alignItems="center";right.style.gap="8px";let read=document.createElement("span");read.className="timer-readout";read.textContent="Ready";let btn=document.createElement("button");btn.className="timer-btn";btn.textContent="Start rest";btn.onclick=()=>runRestTimer(btn,read,name);let resetBtn=document.createElement("button");resetBtn.className="timer-btn";resetBtn.textContent="Reset";resetBtn.onclick=()=>runRestTimer(btn,read,name,true);right.append(read,btn,resetBtn);tb.append(left,right);card.append(tb)}
+  if(state.settings.restTimers){let tb=document.createElement("div");tb.className="timerbar";let left=document.createElement("span");left.className="hint";left.textContent="Recommended rest · "+restRecommendation(name);let right=document.createElement("div");right.style.display="flex";right.style.alignItems="center";right.style.gap="6px";let read=document.createElement("span");read.className="timer-readout";read.textContent="Ready";let btn=document.createElement("button");btn.className="timer-btn";btn.textContent="Start rest";let stopBtn=document.createElement("button");stopBtn.className="timer-btn";stopBtn.textContent="Stop";stopBtn.disabled=true;let resetBtn=document.createElement("button");resetBtn.className="timer-btn";resetBtn.textContent="Reset";btn.onclick=()=>runRestTimer("toggle",read,name,btn,stopBtn);stopBtn.onclick=()=>runRestTimer("stop",read,name,btn,stopBtn);resetBtn.onclick=()=>runRestTimer("reset",read,name,btn,stopBtn);right.append(read,btn,stopBtn,resetBtn);tb.append(left,right);card.append(tb)}
   let setHead=document.createElement("div");setHead.className="set-head";setHead.innerHTML='<span></span><span>WEIGHT ('+state.unit.toUpperCase()+')</span><span>REPS</span><span></span>';card.append(setHead);
   let list=document.createElement("div");list.className="set-list";
   for(let j=0;j<setCount;j++){
