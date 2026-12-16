@@ -134,7 +134,7 @@ const tunedRanges=Object.fromEntries(Object.entries(defaults).map(([d,items])=>[
 const $=id=>document.getElementById(id);
 const today=()=>{let d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
 let state=JSON.parse(localStorage.getItem("ppl_v2")||"null")||{unit:"lb",logs:[],custom:[]};
-state.planOverrides ||= {}; state.custom ||= []; state.logs ||= []; state.drafts ||= {}; state.nutrition ||= {}; state.bodyweight ||= []; state.settings ||= {restTimers:true,protein:true,calories:false,carbs:false,fat:false,weight:true};
+state.planOverrides ||= {}; state.custom ||= []; state.logs ||= []; state.drafts ||= {}; state.sessionExerciseLists ||= {}; state.nutrition ||= {}; state.bodyweight ||= []; state.settings ||= {restTimers:true,protein:true,calories:false,carbs:false,fat:false,weight:true};
 for(const [d,items] of Object.entries(state.planOverrides)){if(defaults[d])for(const e of items){if(tunedRanges[d]?.[e[0]])e[2]=tunedRanges[d][e[0]]}}
 const rotation=["Push A","Pull A","Legs A","Push B","Pull B","Legs B"];
 // Migrate older single-program data into the new program-based structure without touching logs.
@@ -147,6 +147,8 @@ if(!Array.isArray(state.programs)||!state.programs.length){
 state.activeProgramId ||= state.programs[0].id;
 if(!state.programs.some(p=>p.id===state.activeProgramId))state.activeProgramId=state.programs[0].id;
 state.programs.forEach(p=>{p.workouts ||= {};p.order ||= Object.keys(p.workouts);p.order=p.order.filter(n=>p.workouts[n]);Object.keys(p.workouts).forEach(n=>{if(!p.order.includes(n))p.order.push(n)});if(!p.order.includes(p.nextWorkoutDay))p.nextWorkoutDay=p.order[0]||""});
+// One-time repair: restore the built-in PPL templates if older workout edits had mutated them.
+if((state.sessionTemplateVersion||0)<1){const builtIn=state.programs.find(p=>p.id==="program-default");if(builtIn){rotation.forEach(n=>{builtIn.workouts[n]=defaults[n].map(e=>e.slice())});}state.sessionTemplateVersion=1;}
 let activeProgram=()=>state.programs.find(p=>p.id===state.activeProgramId)||state.programs[0];
 let day=activeProgram().nextWorkoutDay||activeProgram().order[0]||"",view="workout",draft=[],editing=null;
 function saveState(){localStorage.setItem("ppl_v2",JSON.stringify(state))}
@@ -176,7 +178,8 @@ function updateExerciseSetCount(name,action,index){
 }
 function setExercisesForCurrentDay(list){
  captureWorkoutDraft();
- activeProgram().workouts[day]=list;
+ state.sessionExerciseLists ||= {};
+ state.sessionExerciseLists[sessionExerciseKey()] = list.map(e=>e.slice());
  saveState();renderWorkout();
 }
 function allExerciseNames(){return [...new Set(Object.values(routines()).flat().map(e=>e[0]))]}
@@ -226,7 +229,8 @@ function renderRecovery(){
  const cards=relevant.map(g=>{const n=counts[g],status=n>=9?"Higher recent workload":n>=5?"Moderate recent workload":n>0?"Light recent workload":"No recent logged sets";return `<div class="recovery-item"><strong>${g}</strong><span>${n} logged working sets · last 3 days</span><div class="recovery-status">${status}</div></div>`}).join("");
  $("recoveryPanel").innerHTML=`<div class="historytop"><span>Recovery & fatigue estimate</span><span class="muted">Recent 72 hours</span></div><div class="recovery-grid">${cards}</div><div class="hint" style="margin-top:9px">A workload signal based on logged sets, not a direct measurement of muscle fatigue. It can't account for effort (RIR), sleep, soreness or stress. Use it alongside how you feel.</div>`;
 }
-function currentExercises(){return routines()[day]||[]}
+function sessionExerciseKey(date=$("workoutDate").value||today(),workoutDay=day){return `${activeProgram().id}|${date}|${workoutDay}`}
+function currentExercises(){return state.sessionExerciseLists?.[sessionExerciseKey()] || routines()[day] || []}
 function renderTabs(){
  refreshProgramSelectors();
  const next=activeProgram().nextWorkoutDay||activeProgram().order[0]||"Add a workout";
@@ -236,7 +240,15 @@ function renderTabs(){
 }
 const timerHandles=new Set();
 function restRecommendation(name){let n=name.toLowerCase();return /squat|deadlift|rdl|bench|row|press|pulldown|pull-up|hack/.test(n)?"2–3 min":"60–90 sec"}
-function startRestTimer(btn,read,name){let secs=/squat|deadlift|rdl|bench|row|press|pulldown|pull-up|hack/i.test(name)?150:75;let end=Date.now()+secs*1000;btn.textContent="Reset";let old=btn._timer;if(old)clearInterval(old);let tick=()=>{let remain=Math.max(0,Math.ceil((end-Date.now())/1000));read.textContent=`${Math.floor(remain/60)}:${String(remain%60).padStart(2,"0")}`;if(!remain){clearInterval(btn._timer);btn._timer=null;btn.textContent="Start rest";read.textContent="Done ✓";if(navigator.vibrate)navigator.vibrate([180,80,180])}};tick();btn._timer=setInterval(tick,250);timerHandles.add(btn._timer)}
+function timerDisplay(read,secs){read.textContent=`${Math.floor(secs/60)}:${String(secs%60).padStart(2,"0")}`}
+function runRestTimer(btn,read,name,reset=false){
+ let t=btn._state;
+ if(!t){let duration=/squat|deadlift|rdl|bench|row|press|pulldown|pull-up|hack/i.test(name)?150:75;t=btn._state={duration,remaining:duration,end:0,interval:null};}
+ if(reset){if(t.interval)clearInterval(t.interval);t.interval=null;t.remaining=t.duration;timerDisplay(read,t.remaining);btn.textContent="Start rest";return;}
+ if(t.interval){clearInterval(t.interval);t.interval=null;t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));timerDisplay(read,t.remaining);btn.textContent="Resume";return;}
+ if(t.remaining<=0)t.remaining=t.duration; t.end=Date.now()+t.remaining*1000;btn.textContent="Stop";
+ const tick=()=>{t.remaining=Math.max(0,Math.ceil((t.end-Date.now())/1000));timerDisplay(read,t.remaining);if(!t.remaining){clearInterval(t.interval);t.interval=null;btn.textContent="Start rest";read.textContent="Done ✓";if(navigator.vibrate)navigator.vibrate([180,80,180]);}};tick();if(t.remaining>0)t.interval=setInterval(tick,250);
+}
 function renderWorkout(){
  renderTabs();renderRecovery();
  let baseDay=day.toLowerCase().includes("pull")?"Pull":day.toLowerCase().includes("leg")?"Legs":"Push";
@@ -250,7 +262,7 @@ function renderWorkout(){
   let head=document.createElement("div");head.className="exhead";
   let title=document.createElement("div");title.innerHTML='<div class="name"></div><div class="prescription"></div>';title.querySelector(".name").textContent=name;title.querySelector(".prescription").textContent=`${setCount} sets · ${range} reps per set`;
   let hint=document.createElement("div");hint.className="recommend";hint.textContent=rec.text;let controls=document.createElement("div");controls.className="exercise-tools";let up=document.createElement("button");up.className="move-btn";up.textContent="↑";up.title="Move exercise up";up.disabled=i===0;up.onclick=()=>{let next=currentExercises().map(e=>e.slice());[next[i-1],next[i]]=[next[i],next[i-1]];setExercisesForCurrentDay(next)};let down=document.createElement("button");down.className="move-btn";down.textContent="↓";down.title="Move exercise down";down.disabled=i===currentExercises().length-1;down.onclick=()=>{let next=currentExercises().map(e=>e.slice());[next[i+1],next[i]]=[next[i],next[i+1]];setExercisesForCurrentDay(next)};let remove=document.createElement("button");remove.className="danger";remove.textContent="Remove";remove.style.cssText="padding:6px 9px;font-size:10px;white-space:nowrap";remove.onclick=()=>{let next=currentExercises().map(e=>e.slice());next.splice(i,1);setExercisesForCurrentDay(next)};controls.append(up,down,remove);let titleWrap=document.createElement("div");titleWrap.style.flex="1";titleWrap.append(title,hint);head.append(titleWrap,controls);card.append(head);
-  if(state.settings.restTimers){let tb=document.createElement("div");tb.className="timerbar";let left=document.createElement("span");left.className="hint";left.textContent="Recommended rest · "+restRecommendation(name);let right=document.createElement("div");right.style.display="flex";right.style.alignItems="center";right.style.gap="8px";let read=document.createElement("span");read.className="timer-readout";read.textContent="Ready";let btn=document.createElement("button");btn.className="timer-btn";btn.textContent="Start rest";btn.onclick=()=>startRestTimer(btn,read,name);right.append(read,btn);tb.append(left,right);card.append(tb)}
+  if(state.settings.restTimers){let tb=document.createElement("div");tb.className="timerbar";let left=document.createElement("span");left.className="hint";left.textContent="Recommended rest · "+restRecommendation(name);let right=document.createElement("div");right.style.display="flex";right.style.alignItems="center";right.style.gap="8px";let read=document.createElement("span");read.className="timer-readout";read.textContent="Ready";let btn=document.createElement("button");btn.className="timer-btn";btn.textContent="Start rest";btn.onclick=()=>runRestTimer(btn,read,name);let resetBtn=document.createElement("button");resetBtn.className="timer-btn";resetBtn.textContent="Reset";resetBtn.onclick=()=>runRestTimer(btn,read,name,true);right.append(read,btn,resetBtn);tb.append(left,right);card.append(tb)}
   let setHead=document.createElement("div");setHead.className="set-head";setHead.innerHTML='<span></span><span>WEIGHT ('+state.unit.toUpperCase()+')</span><span>REPS</span><span></span>';card.append(setHead);
   let list=document.createElement("div");list.className="set-list";
   for(let j=0;j<setCount;j++){
@@ -285,7 +297,7 @@ function saveWorkout(){
  let date=$("workoutDate").value||today(),idx=state.logs.findIndex(x=>x.date===date&&x.day===day&&(!x.programId||x.programId===activeProgram().id)),item={id:idx>=0?state.logs[idx].id:Date.now(),date,day,programId:activeProgram().id,programName:activeProgram().name,unit:state.unit,entries};
  if(idx>=0)state.logs[idx]=item;else state.logs.push(item);
  if(day===activeProgram().nextWorkoutDay){const order=activeProgram().order;const i=order.indexOf(day);activeProgram().nextWorkoutDay=order.length?order[(i+1)%order.length]:"";day=activeProgram().nextWorkoutDay||day;}
- delete state.drafts?.[workoutDraftKey(date,item.day)];saveState();renderWorkout();toast("Workout saved · Next: "+(activeProgram().nextWorkoutDay||"Choose a workout"));
+ delete state.drafts?.[workoutDraftKey(date,item.day)];delete state.sessionExerciseLists?.[sessionExerciseKey(date,item.day)];saveState();renderWorkout();toast("Workout saved · Next: "+(activeProgram().nextWorkoutDay||"Choose a workout"));
 }
 function switchView(v){view=v;document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));["workout","progress","builder","nutrition","settings"].forEach(x=>$(x+"View").classList.toggle("hidden",x!==v));if(v==="progress")renderProgress();if(v==="builder")renderRoutines();if(v==="nutrition")renderNutrition();if(v==="settings")renderSettings()}
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
